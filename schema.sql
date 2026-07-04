@@ -1,1 +1,1 @@
--- EARNVOLT schema already on repo
+-- PLACEHOLDER_SCHEMA
