@@ -43,6 +43,7 @@ export default async function handler(req, res) {
     }
   }
 
+  // 1 = completada, 2 = cancelada/reversada
   if (status === '2') {
     return res.status(200).send('1');
   }
