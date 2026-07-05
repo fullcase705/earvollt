@@ -9,10 +9,13 @@ function sha256LootablyHash({ userID, ip, revenue, currencyReward, postbackSecre
 
 async function creditUser({ userId, coins, transactionId, revenue, offerName }) {
   const supabaseUrl = process.env.SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const serviceKey =
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_KEY;
 
   if (!supabaseUrl || !serviceKey) {
-    throw new Error('Faltan SUPABASE_URL o SUPABASE_SERVICE_ROLE_KEY en Vercel');
+    throw new Error('Faltan SUPABASE_URL y una clave service_role en Vercel');
   }
 
   const res = await fetch(`${supabaseUrl}/rest/v1/rpc/process_offerwall_postback`, {
