@@ -21,6 +21,13 @@
       #config-warning{position:fixed;top:0;left:0;right:0;background:#b91c1c;color:#fff;padding:10px 16px;text-align:center;font-size:.85rem;z-index:99999;font-family:sans-serif}
       .btn-complete-task[disabled], .btn-redeem[disabled], .btn-ticket-buy[disabled]{opacity:.5;cursor:not-allowed;pointer-events:none}
       .checkin-day.claimed-today{outline:2px solid #2ecc71}
+      .offerwall-card{padding:1.25rem}
+      .offerwall-header h3{margin:0 0 .35rem;font-family:var(--font-display,'Outfit'),sans-serif}
+      .offerwall-header p{margin:0 0 1rem;color:var(--text-muted);font-size:.9rem}
+      .offerwall-iframe{width:100%;min-height:620px;border:1px solid var(--border-color);border-radius:12px;background:#0a0a12}
+      .offerwall-placeholder{padding:1.25rem;border:1px dashed rgba(0,255,255,.25)}
+      .offerwall-placeholder h3{margin:0 0 .5rem;font-size:1rem}
+      .offerwall-placeholder p{margin:0;color:var(--text-muted);font-size:.88rem}
     </style>
 </head>
 <body>
@@ -385,6 +392,19 @@
                 <div class="section-title">
                     <h2><i class="fa-solid fa-list-check"></i> Ofertas Especiales &amp; Encuestas</h2>
                     <p>Completa encuestas cortas y tareas seleccionadas para ganar grandes cantidades de monedas instantáneamente.</p>
+                </div>
+
+                <!-- Offerwall real (Lootably) — visible cuando configuras LOOTABLY_PLACEMENT_ID -->
+                <div class="card offerwall-card" id="offerwall-card" style="display:none; margin-bottom: 2rem;">
+                    <div class="offerwall-header">
+                        <h3><i class="fa-solid fa-gift text-cyan"></i> Muro de Ofertas — Gana Monedas Reales</h3>
+                        <p>Completa encuestas, descarga apps y más. Las monedas se acreditan automáticamente a tu cuenta.</p>
+                    </div>
+                    <iframe id="offerwall-iframe" title="Muro de ofertas EarnVolt" class="offerwall-iframe" allow="clipboard-write" loading="lazy"></iframe>
+                </div>
+                <div class="card offerwall-placeholder" id="offerwall-placeholder" style="margin-bottom: 2rem;">
+                    <h3><i class="fa-solid fa-hourglass-half"></i> Ofertas reales próximamente</h3>
+                    <p>El dueño de EarnVolt está conectando redes de anuncios (Lootably, Monlix…). Mientras tanto puedes usar las tareas de demostración abajo.</p>
                 </div>
 
                 <div class="tasks-grid">
@@ -1035,6 +1055,7 @@ app.listen(3000, () =&gt; console.log("Servidor corriendo en puerto 3000"));</co
 
       renderHeader();
       renderCheckin();
+      renderOfferwall();
       await Promise.all([
         renderTodayStats(),
         renderLeaderboardAndContests(),
@@ -1054,6 +1075,23 @@ app.listen(3000, () =&gt; console.log("Servidor corriendo en puerto 3000"));</co
       $('#header-tickets').textContent = currentProfile.tickets;
       $('#stats-user-tickets').textContent = currentProfile.tickets;
       $('#raffle-user-tickets').textContent = currentProfile.tickets;
+    }
+
+    function renderOfferwall() {
+      const placementId = window.EARNVOLT_CONFIG?.LOOTABLY_PLACEMENT_ID?.trim();
+      const card = $('#offerwall-card');
+      const placeholder = $('#offerwall-placeholder');
+      const iframe = $('#offerwall-iframe');
+      if (!placementId || !currentProfile?.id) {
+        if (card) card.style.display = 'none';
+        if (placeholder) placeholder.style.display = 'block';
+        return;
+      }
+      if (placeholder) placeholder.style.display = 'none';
+      if (card) card.style.display = 'block';
+      if (iframe) {
+        iframe.src = `https://wall.lootably.com/?placementID=${encodeURIComponent(placementId)}&sid=${encodeURIComponent(currentProfile.id)}`;
+      }
     }
 
     function renderCheckin() {
