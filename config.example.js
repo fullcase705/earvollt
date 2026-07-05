@@ -6,6 +6,7 @@ window.EARNVOLT_CONFIG = {
 
   // CPX Research: https://publisher.cpx-research.com → Apps → App ID
   CPX_APP_ID: "",
+  CPX_USE_DEMO: true,
 
   // Lootably (opcional): https://dashboard.lootably.com/placements
   LOOTABLY_PLACEMENT_ID: ""
