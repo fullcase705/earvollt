@@ -1,0 +1,20 @@
+{
+  "name": "earvollt",
+  "version": "1.0.0",
+  "description": "EarnVolt - Simulador de Recompensas & Gamificación",
+  "main": "index.html",
+  "scripts": {
+    "dev": "npx serve .",
+    "build": "echo 'Static site - no build needed'",
+    "test": "echo 'No tests defined'"
+  },
+  "keywords": [
+    "rewards",
+    "gamification"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@vercel/analytics": "^2.0.1"
+  }
+}
