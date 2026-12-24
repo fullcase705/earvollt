@@ -35,12 +35,15 @@ export default async function handler(req, res) {
     return res.status(400).send('Missing parameters');
   }
 
-  if (secureHash) {
-    const expected = cpxSecureHash(transId, appSecureHash);
-    if (expected !== secureHash) {
-      console.warn('[cpx] Hash inválido', { userId, transId });
-      return res.status(401).send('Invalid hash');
-    }
+  if (!secureHash) {
+    console.warn('[cpx] Falta secure_hash', { userId, transId });
+    return res.status(401).send('Missing hash');
+  }
+
+  const expected = cpxSecureHash(transId, appSecureHash);
+  if (expected !== secureHash) {
+    console.warn('[cpx] Hash inválido', { userId, transId });
+    return res.status(401).send('Invalid hash');
   }
 
   // 1 = completada, 2 = cancelada/reversada

@@ -321,6 +321,7 @@
                         </ul>
                     </div>
                 </div>
+
             </section>
 
             <!-- Screen: Watch & Earn -->
@@ -386,6 +387,7 @@
                         <p class="tip-box">Los videos son ilimitados. Sin embargo, para maximizar tus ganancias, te sugerimos intercalarlos con ofertas del panel de encuestas.</p>
                     </div>
                 </div>
+
             </section>
 
             <!-- Screen: Tasks & Surveys -->
@@ -652,6 +654,29 @@
                             Canjear Código
                         </button>
                     </div>
+                </div>
+            </section>
+
+                <div class="card" style="margin-top:1.5rem;padding:1.5rem;">
+                    <div class="section-title" style="margin-bottom:1rem;">
+                        <h3><i class="fa-solid fa-address-card"></i> Datos de cobro</h3>
+                        <p>Guarda el correo o cuenta donde quieres recibir tus recompensas.</p>
+                    </div>
+                    <div style="display:grid;grid-template-columns:minmax(150px,.35fr) minmax(220px,1fr) auto;gap:1rem;align-items:end;">
+                        <div class="form-row">
+                            <label for="payout-method">Método</label>
+                            <select id="payout-method" class="sim-select">
+                                <option value="paypal">PayPal</option>
+                                <option value="nequi">Nequi</option>
+                            </select>
+                        </div>
+                        <div class="form-row">
+                            <label for="payout-account">Correo o número de cuenta</label>
+                            <input id="payout-account" class="sim-input" type="text" autocomplete="off" placeholder="tu-correo@ejemplo.com">
+                        </div>
+                        <button class="btn btn-primary" id="btn-save-payout-account" type="button">Guardar</button>
+                    </div>
+                    <p id="payout-account-message" class="metric-sub" style="margin:.75rem 0 0;"></p>
                 </div>
             </section>
 
@@ -928,6 +953,12 @@ app.listen(3000, () =&gt; console.log("Servidor corriendo en puerto 3000"));</co
     function $(sel) { return document.querySelector(sel); }
     function $all(sel) { return Array.from(document.querySelectorAll(sel)); }
 
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>'"]/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+      }[ch]));
+    }
+
     function showToast(text, isSuccess = true) {
       const box = $('#rewards-notifier');
       const textEl = $('#notifier-text');
@@ -955,7 +986,10 @@ app.listen(3000, () =&gt; console.log("Servidor corriendo en puerto 3000"));</co
     function authMessage(text, type = 'error') {
       const box = $('#auth-message');
       if (!text) { box.innerHTML = ''; return; }
-      box.innerHTML = `<div class="toast-${type === 'error' ? 'error' : 'success'}">${text}</div>`;
+      const message = document.createElement('div');
+      message.className = `toast-${type === 'error' ? 'error' : 'success'}`;
+      message.textContent = text;
+      box.replaceChildren(message);
     }
 
     function friendlyError(err) {
@@ -1179,6 +1213,31 @@ app.listen(3000, () =&gt; console.log("Servidor corriendo en puerto 3000"));</co
       renderHeader();
     }
 
+    $('#btn-save-payout-account').addEventListener('click', async () => {
+      const method = $('#payout-method').value;
+      const account = $('#payout-account').value.trim();
+      const message = $('#payout-account-message');
+      if (!account) {
+        message.textContent = 'Escribe un correo o número de cuenta.';
+        return;
+      }
+      const button = $('#btn-save-payout-account');
+      button.disabled = true;
+      message.textContent = 'Guardando...';
+      try {
+        const { error } = await sb.rpc('set_payout_account', {
+          p_method: method,
+          p_account: account
+        });
+        if (error) throw error;
+        message.textContent = 'Datos de cobro guardados correctamente.';
+      } catch (err) {
+        message.textContent = friendlyError(err);
+      } finally {
+        button.disabled = false;
+      }
+    });
+
     // ---------- NAVEGACIÓN ENTRE PANTALLAS ----------
     function switchScreen(target) {
       $all('.app-screen').forEach(s => s.classList.remove('active'));
@@ -1277,7 +1336,7 @@ app.listen(3000, () =&gt; console.log("Servidor corriendo en puerto 3000"));</co
       $('#raffle-prize-text').textContent = '$' + Number(settings.raffle_prize).toFixed(2) + ' USD';
       $('#leaderboard-prize-text').textContent = '$' + Number(settings.leaderboard_prize).toFixed(2) + ' USD';
 
-      const { data: allTickets } = await sb.from('profiles').select('tickets');
+      const { data: allTickets } = await sb.from('public_profiles').select('tickets');
       const totalTickets = (allTickets || []).reduce((a, p) => a + (p.tickets || 0), 0);
       $('#raffle-total-tickets').textContent = totalTickets;
       $('#raffle-user-tickets').textContent = currentProfile.tickets;
@@ -1303,7 +1362,7 @@ app.listen(3000, () =&gt; console.log("Servidor corriendo en puerto 3000"));</co
       tickCountdown(settings.leaderboard_ends_at, 'lb-h', 'lb-m', 'lb-s');
 
       // Tabla de clasificación por period_coins
-      const { data: top } = await sb.from('profiles').select('username, period_coins')
+      const { data: top } = await sb.from('public_profiles').select('username, period_coins')
         .order('period_coins', { ascending: false }).limit(10);
       const prize = Number(settings.leaderboard_prize);
       const shares = [0.53, 0.30, 0.17];
@@ -1316,9 +1375,9 @@ app.listen(3000, () =&gt; console.log("Servidor corriendo en puerto 3000"));</co
         const medal = rank === 1 ? '👑' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : '';
         return `<tr class="${rankClass}">
           <td><span class="rank-badge ${badgeClass}">${rank === 1 ? '<i class="fa-solid fa-crown"></i> ' : ''}${rank}</span></td>
-          <td>${medal} ${p.username}</td>
-          <td>${p.period_coins} monedas</td>
-          <td><strong class="text-cyan">$${bonus} USD</strong></td>
+          <td>${medal} ${escapeHtml(p.username)}</td>
+          <td>${escapeHtml(p.period_coins)} monedas</td>
+          <td><strong class="text-cyan">$${escapeHtml(bonus)} USD</strong></td>
         </tr>`;
       }).join('') || '<tr><td colspan="4">Aún no hay actividad esta ronda</td></tr>';
 
@@ -1392,8 +1451,8 @@ app.listen(3000, () =&gt; console.log("Servidor corriendo en puerto 3000"));</co
     function paintFeed(rows) {
       const list = $('#live-feed-list');
       list.innerHTML = rows.map(r => `<div class="feed-item">
-        <span class="feed-time">${timeAgo(r.created_at)}</span>
-        <span class="feed-msg">${r.message}</span>
+        <span class="feed-time">${escapeHtml(timeAgo(r.created_at))}</span>
+        <span class="feed-msg">${escapeHtml(r.message)}</span>
       </div>`).join('') || '<div class="feed-item"><span class="feed-msg">Aún no hay actividad reciente</span></div>';
     }
     function timeAgo(iso) {
@@ -1469,7 +1528,7 @@ app.listen(3000, () =&gt; console.log("Servidor corriendo en puerto 3000"));</co
         '<div class="log-line info">[INFO] Servidor escuchando peticiones en puerto 3000...</div>' +
         '<div class="log-line info">[INFO] Listo para verificar Postbacks mediante SHA-256 HMAC.</div>' +
         (logs || []).slice().reverse().map(l =>
-          `<div class="log-line ${l.status === 'acreditado' ? 'success' : 'error'}">[${l.status === 'acreditado' ? 'OK' : 'ERROR'}] ${l.network} -> ${l.target_username}: ${l.coins} monedas (${l.status})</div>`
+          `<div class="log-line ${l.status === 'acreditado' ? 'success' : 'error'}">[${l.status === 'acreditado' ? 'OK' : 'ERROR'}] ${escapeHtml(l.network)} -&gt; ${escapeHtml(l.target_username)}: ${escapeHtml(l.coins)} monedas (${escapeHtml(l.status)})</div>`
         ).join('');
     }
 
@@ -1545,17 +1604,17 @@ app.listen(3000, () =&gt; console.log("Servidor corriendo en puerto 3000"));</co
       const coins = parseInt($('#sim-coins').value, 10);
       const network = $('#sim-network').value;
       const logBox = $('#webhook-terminal-logs');
-      logBox.innerHTML += `<div class="log-line info">[POST] /api/postback/${network.toLowerCase()} — usuario=${username} monedas=${coins}</div>`;
+      logBox.innerHTML += `<div class="log-line info">[POST] /api/postback/${escapeHtml(network.toLowerCase())} — usuario=${escapeHtml(username)} monedas=${escapeHtml(coins)}</div>`;
       try {
         const { data, error } = await sb.rpc('simulate_webhook', { p_username: username, p_coins: coins, p_network: network });
         if (error) throw error;
-        logBox.innerHTML += `<div class="log-line success">[OK] Firma válida. Acreditando ${coins} monedas a ${username}...</div>`;
+        logBox.innerHTML += `<div class="log-line success">[OK] Firma válida. Acreditando ${escapeHtml(coins)} monedas a ${escapeHtml(username)}...</div>`;
         logBox.scrollTop = logBox.scrollHeight;
         showToast(`✅ Webhook simulado: +${coins} monedas a ${username}`);
         await renderAdminPanel();
         if (username === currentProfile.username) await refreshProfile();
       } catch (err) {
-        logBox.innerHTML += `<div class="log-line error">[ERROR] ${friendlyError(err)}</div>`;
+        logBox.innerHTML += `<div class="log-line error">[ERROR] ${escapeHtml(friendlyError(err))}</div>`;
         logBox.scrollTop = logBox.scrollHeight;
         showToast('⚠️ ' + friendlyError(err), false);
       }
